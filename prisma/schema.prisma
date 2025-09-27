@@ -1,0 +1,754 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+
+// ========================================
+
+// MODELOS DE USUARIOS Y AUTENTICACIÓN
+
+// ========================================
+
+  
+
+enum RolUsuario {
+
+ADMINISTRADOR
+
+GERENTE
+
+VENDEDOR
+
+}
+
+  
+
+// ========================================
+
+// MODELOS DE GEOGRAFÍA
+
+// ========================================
+
+  
+
+model ZonaGeografica {
+
+id String @id @default(cuid())
+
+nombre String @unique
+
+descripcion String?
+
+activa Boolean @default(true)
+
+  
+
+// Relaciones
+
+users User[]
+
+clientes Cliente[]
+
+ventas Venta[]
+
+  
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+  
+
+@@map("zonas_geograficas")
+
+}
+
+  
+
+// ========================================
+
+// MODELOS DE CLIENTES Y PROSPECTOS
+
+// ========================================
+
+  
+
+model Cliente {
+
+id String @id @default(cuid())
+
+tipo TipoCliente @default(PROSPECTO)
+
+  
+
+// Información básica
+
+nombre String
+
+apellido String?
+
+empresa String?
+
+email String? @unique
+
+telefono String?
+
+telefono2 String?
+
+  
+
+// Dirección
+
+direccion String?
+
+ciudad String?
+
+estado String?
+
+codigoPostal String?
+
+  
+
+// Información comercial
+
+rfc String? @unique
+
+razonSocial String?
+
+giroEmpresarial String?
+
+  
+
+// Asignación
+
+vendedorId String
+
+vendedor User @relation(fields: [vendedorId], references: [id])
+
+zonaId String?
+
+zona ZonaGeografica? @relation(fields: [zonaId], references: [id])
+
+  
+
+// Configuración
+
+activo Boolean @default(true)
+
+fechaRegistro DateTime @default(now())
+
+  
+
+// Relaciones
+
+oportunidades Oportunidad[]
+
+interacciones Interaccion[]
+
+ventas Venta[]
+
+  
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+  
+
+@@map("clientes")
+
+}
+
+  
+
+enum TipoCliente {
+
+PROSPECTO
+
+CLIENTE_ACTIVO
+
+CLIENTE_INACTIVO
+
+EX_CLIENTE
+
+}
+
+  
+
+// ========================================
+
+// MODELOS DE PRODUCTOS
+
+// ========================================
+
+  
+
+model Categoria {
+
+id String @id @default(cuid())
+
+nombre String @unique
+
+descripcion String?
+
+activa Boolean @default(true)
+
+  
+
+// Relaciones
+
+productos Producto[]
+
+  
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+  
+
+@@map("categorias")
+
+}
+
+  
+
+model Producto {
+
+id String @id @default(cuid())
+
+sku String @unique
+
+nombre String
+
+descripcion String?
+
+precio Float
+
+costo Float?
+
+stock Int @default(0)
+
+stockMinimo Int @default(0)
+
+activo Boolean @default(true)
+
+  
+
+// Categorización
+
+categoriaId String
+
+categoria Categoria @relation(fields: [categoriaId], references: [id])
+
+  
+
+// Relaciones
+
+ventaItems VentaItem[]
+
+oportunidadItems OportunidadItem[]
+
+  
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+  
+
+@@map("productos")
+
+}
+
+  
+
+// ========================================
+
+// MODELOS DE OPORTUNIDADES (PIPELINE)
+
+// ========================================
+
+  
+
+model Oportunidad {
+
+id String @id @default(cuid())
+
+titulo String
+
+descripcion String?
+
+valor Float
+
+probabilidad Int @default(0) // 0-100%
+
+estado EstadoOportunidad @default(PROSPECTO)
+
+  
+
+// Fechas importantes
+
+fechaEstimada DateTime?
+
+fechaCierre DateTime?
+
+  
+
+// Asignación
+
+clienteId String
+
+cliente Cliente @relation(fields: [clienteId], references: [id])
+
+vendedorId String
+
+vendedor User @relation(fields: [vendedorId], references: [id])
+
+  
+
+// Relaciones
+
+items OportunidadItem[]
+
+interacciones Interaccion[]
+
+venta Venta?
+
+  
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+  
+
+@@map("oportunidades")
+
+}
+
+  
+
+model OportunidadItem {
+
+id String @id @default(cuid())
+
+cantidad Int
+
+precio Float
+
+descuento Float @default(0) // Porcentaje
+
+  
+
+oportunidadId String
+
+oportunidad Oportunidad @relation(fields: [oportunidadId], references: [id], onDelete: Cascade)
+
+productoId String
+
+producto Producto @relation(fields: [productoId], references: [id])
+
+  
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+  
+
+@@map("oportunidad_items")
+
+}
+
+  
+
+enum EstadoOportunidad {
+
+PROSPECTO
+
+CONTACTO_INICIAL
+
+CALIFICADO
+
+PROPUESTA
+
+NEGOCIACION
+
+GANADA
+
+PERDIDA
+
+CANCELADA
+
+}
+
+  
+
+// ========================================
+
+// MODELOS DE VENTAS
+
+// ========================================
+
+  
+
+model Venta {
+
+id String @id @default(cuid())
+
+folio String @unique
+
+total Float
+
+subtotal Float
+
+impuestos Float
+
+descuento Float @default(0)
+
+estado EstadoVenta @default(PENDIENTE)
+
+  
+
+// Fechas
+
+fechaVenta DateTime @default(now())
+
+fechaEntrega DateTime?
+
+  
+
+// Asignación
+
+clienteId String
+
+cliente Cliente @relation(fields: [clienteId], references: [id])
+
+vendedorId String
+
+vendedor User @relation(fields: [vendedorId], references: [id])
+
+zonaId String?
+
+zona ZonaGeografica? @relation(fields: [zonaId], references: [id])
+
+oportunidadId String? @unique
+
+oportunidad Oportunidad? @relation(fields: [oportunidadId], references: [id])
+
+  
+
+// Relaciones
+
+items VentaItem[]
+
+interacciones Interaccion[]
+
+  
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+  
+
+@@map("ventas")
+
+}
+
+  
+
+model VentaItem {
+
+id String @id @default(cuid())
+
+cantidad Int
+
+precio Float
+
+descuento Float @default(0)
+
+  
+
+ventaId String
+
+venta Venta @relation(fields: [ventaId], references: [id], onDelete: Cascade)
+
+productoId String
+
+producto Producto @relation(fields: [productoId], references: [id])
+
+  
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+  
+
+@@map("venta_items")
+
+}
+
+  
+
+enum EstadoVenta {
+
+PENDIENTE
+
+CONFIRMADA
+
+ENVIADA
+
+ENTREGADA
+
+CANCELADA
+
+}
+
+  
+
+// ========================================
+
+// MODELOS DE INTERACCIONES
+
+// ========================================
+
+  
+
+model Interaccion {
+
+id String @id @default(cuid())
+
+tipo TipoInteraccion
+
+titulo String
+
+descripcion String
+
+fecha DateTime @default(now())
+
+// Programación de seguimiento
+
+recordatorio DateTime?
+
+completada Boolean @default(false)
+
+// Asignación
+
+clienteId String
+
+cliente Cliente @relation(fields: [clienteId], references: [id])
+
+usuarioId String
+
+usuario User @relation(fields: [usuarioId], references: [id])
+
+oportunidadId String?
+
+oportunidad Oportunidad? @relation(fields: [oportunidadId], references: [id])
+
+ventaId String?
+
+venta Venta? @relation(fields: [ventaId], references: [id])
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+  
+
+@@map("interacciones")
+
+}
+
+  
+
+enum TipoInteraccion {
+
+LLAMADA
+
+EMAIL
+
+REUNION
+
+VISITA
+
+WHATSAPP
+
+COTIZACION
+
+SEGUIMIENTO
+
+RECLAMO
+
+SOPORTE
+
+}
+
+  
+
+model User {
+
+id String @id
+
+name String
+
+email String
+
+emailVerified Boolean @default(false)
+
+password String
+
+image String?
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @default(now()) @updatedAt
+
+  
+
+// Campos específicos del CRM
+
+apellido String?
+
+telefono String?
+
+rol RolUsuario @default(VENDEDOR)
+
+activo Boolean @default(true)
+
+zonaId String?
+
+zona ZonaGeografica? @relation(fields: [zonaId], references: [id])
+
+  
+
+// Relaciones del CRM
+
+clientes Cliente[]
+
+oportunidades Oportunidad[]
+
+interacciones Interaccion[]
+
+ventas Venta[]
+
+// Relaciones de better-auth
+
+sessions Session[]
+
+accounts Account[]
+
+  
+
+@@unique([email])
+
+@@map("users")
+
+}
+
+  
+
+model Session {
+
+id String @id
+
+expiresAt DateTime
+
+token String
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+ipAddress String?
+
+userAgent String?
+
+userId String
+
+user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  
+
+@@unique([token])
+
+@@map("session")
+
+}
+
+  
+
+model Account {
+
+id String @id
+
+accountId String
+
+providerId String
+
+userId String
+
+user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+accessToken String?
+
+refreshToken String?
+
+idToken String?
+
+accessTokenExpiresAt DateTime?
+
+refreshTokenExpiresAt DateTime?
+
+scope String?
+
+password String?
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @updatedAt
+
+  
+
+@@map("account")
+
+}
+
+  
+
+model Verification {
+
+id String @id
+
+identifier String
+
+value String
+
+expiresAt DateTime
+
+createdAt DateTime @default(now())
+
+updatedAt DateTime @default(now()) @updatedAt
+
+
+
+@@map("verification")
+
+}
+
